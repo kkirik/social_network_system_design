@@ -70,6 +70,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /posts:
     post:
@@ -93,6 +95,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /posts/{post_id}:
     parameters:
@@ -112,6 +116,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags: [posts]
       summary: Удаление поста
@@ -125,6 +131,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /posts/{post_id}/attachments:
     parameters:
@@ -150,8 +158,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
-  /posts/{post_id}/reaction:
+  /posts/{post_id}/reactions:
     parameters:
       - $ref: '#/components/parameters/PostId'
     put:
@@ -184,6 +194,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags: [reactions]
       summary: Снятие реакции
@@ -195,6 +207,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /posts/{post_id}/comments:
     parameters:
@@ -228,6 +242,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     get:
       tags: [comments]
       summary: Комментарии к посту
@@ -247,6 +263,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /feed:
     get:
@@ -266,6 +284,8 @@ paths:
                 $ref: '#/components/schemas/PostPage'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /users/{user_id}/posts:
     parameters:
@@ -289,6 +309,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /subscriptions/{user_id}:
     parameters:
@@ -304,6 +326,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
     delete:
       tags: [subscriptions]
       summary: Удаление из подписок
@@ -315,6 +339,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /places:
     get:
@@ -343,6 +369,8 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
   /places/{place_id}/posts:
     parameters:
@@ -371,6 +399,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
 
 components:
   securitySchemes:
@@ -436,6 +466,12 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
 
   schemas:
     GeoTag:
@@ -488,9 +524,16 @@ components:
           maxLength: 500
         preview:
           $ref: '#/components/schemas/Attachment'
-        reactions_count:
-          type: integer
-          format: int64
+        reactions:
+          type: array
+          description: Количество реакций по каждому эмодзи
+          items:
+            $ref: '#/components/schemas/ReactionCount'
+        my_reaction:
+          type: string
+          nullable: true
+          description: Реакция текущего пользователя, null если не ставил
+          example: "👍"
         comments_count:
           type: integer
           format: int64
@@ -537,6 +580,17 @@ components:
         created_at:
           type: string
           format: date-time
+
+    ReactionCount:
+      type: object
+      required: [reaction, count]
+      properties:
+        reaction:
+          type: string
+          example: "👍"
+        count:
+          type: integer
+          format: int64
 
     Reaction:
       type: object
