@@ -1,0 +1,696 @@
+openapi: 3.0.3
+info:
+  title: Social for travelers API
+  description: REST API социальной сети для путешественников.
+  version: 1.0.0
+
+servers:
+  - url: https://api.example.com/v1
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: posts
+    description: Посты
+  - name: attachments
+    description: Вложения (фотографии) постов
+  - name: reactions
+    description: Реакции на посты
+  - name: feed
+    description: Лента
+  - name: comments
+    description: Комментарии к постам
+  - name: subscriptions
+    description: Подписки на пользователей
+  - name: places
+    description: Поиск популярных мест и постов с них
+
+paths:
+  /attachments:
+    post:
+      tags: [attachments]
+      summary: Загрузка вложений для поста
+      description: Файлы загружаются до создания поста; полученные id передаются в attachment_ids при создании поста.
+      operationId: uploadAttachments
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files]
+              properties:
+                files:
+                  type: array
+                  minItems: 1
+                  items:
+                    type: string
+                    format: binary
+      responses:
+        '201':
+          description: Вложения сохранены
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Attachment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Файл слишком большой
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /posts:
+    post:
+      tags: [posts]
+      summary: Создание поста
+      operationId: createPost
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePostRequest'
+      responses:
+        '201':
+          description: Пост создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /posts/{post_id}:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    get:
+      tags: [posts]
+      summary: Получение поста
+      operationId: getPost
+      responses:
+        '200':
+          description: Пост
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [posts]
+      summary: Удаление поста
+      operationId: deletePost
+      responses:
+        '204':
+          description: Пост удалён
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /posts/{post_id}/attachments:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    get:
+      tags: [attachments]
+      summary: Получение картинок поста
+      operationId: getPostAttachments
+      responses:
+        '200':
+          description: Вложения поста
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Attachment'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /posts/{post_id}/reactions:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    put:
+      tags: [reactions]
+      summary: Постановка реакции
+      description: Ставит или заменяет реакцию текущего пользователя на пост.
+      operationId: setReaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reaction]
+              properties:
+                reaction:
+                  type: string
+                  description: Эмодзи
+                  example: "👍"
+      responses:
+        '200':
+          description: Реакция поставлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reaction'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [reactions]
+      summary: Снятие реакции
+      operationId: removeReaction
+      responses:
+        '204':
+          description: Реакция снята
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /posts/{post_id}/comments:
+    parameters:
+      - $ref: '#/components/parameters/PostId'
+    post:
+      tags: [comments]
+      summary: Комментарий к посту
+      operationId: createComment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+      responses:
+        '201':
+          description: Комментарий создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Comment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    get:
+      tags: [comments]
+      summary: Комментарии к посту
+      description: Все комментарии к посту, постранично в хронологическом порядке.
+      operationId: getPostComments
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница комментариев
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommentPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /feed:
+    get:
+      tags: [feed]
+      summary: Лента по подпискам
+      description: Посты пользователей, на которых подписан текущий пользователь, в обратном хронологическом порядке.
+      operationId: getFeed
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница ленты
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /users/{user_id}/posts:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [posts]
+      summary: Посты пользователя
+      description: Посты пользователя в обратном хронологическом порядке.
+      operationId: getUserPosts
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница постов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /subscriptions/{user_id}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    put:
+      tags: [subscriptions]
+      summary: Подписка на пользователя
+      operationId: subscribe
+      responses:
+        '204':
+          description: Подписка оформлена
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    delete:
+      tags: [subscriptions]
+      summary: Удаление из подписок
+      operationId: unsubscribe
+      responses:
+        '204':
+          description: Подписка удалена
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /places:
+    get:
+      tags: [places]
+      summary: Поиск популярных мест
+      description: Места, отсортированные по популярности (числу постов). Без q отдаются все места.
+      operationId: searchPlaces
+      parameters:
+        - name: q
+          in: query
+          required: false
+          description: Название места
+          schema:
+            type: string
+            minLength: 1
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница мест
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlacePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /places/{place_id}/posts:
+    parameters:
+      - name: place_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+    get:
+      tags: [places]
+      summary: Посты места
+      description: Посты с выбранного места в обратном хронологическом порядке.
+      operationId: getPlacePosts
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Страница постов
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PostPage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PostId:
+      name: post_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    UserId:
+      name: user_id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Курсор следующей страницы из предыдущего ответа
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
+
+  responses:
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Unauthorized:
+      description: Не авторизован
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    Forbidden:
+      description: Нет прав
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFound:
+      description: Не найдено
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    InternalServerError:
+      description: Внутренняя ошибка сервера
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+
+  schemas:
+    GeoTag:
+      type: object
+      required: [lat, long]
+      properties:
+        lat:
+          type: number
+          format: double
+          minimum: -90
+          maximum: 90
+        long:
+          type: number
+          format: double
+          minimum: -180
+          maximum: 180
+
+    CreatePostRequest:
+      type: object
+      required: [place_id, attachment_ids]
+      properties:
+        place_id:
+          type: integer
+          format: int64
+        text:
+          type: string
+          maxLength: 500
+        attachment_ids:
+          type: array
+          minItems: 1
+          items:
+            type: integer
+            format: int64
+
+    Post:
+      type: object
+      required: [id, user_id, place_id, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        user_id:
+          type: integer
+          format: int64
+        place_id:
+          type: integer
+          format: int64
+        text:
+          type: string
+          maxLength: 500
+        preview:
+          $ref: '#/components/schemas/Attachment'
+        reactions:
+          type: array
+          description: Количество реакций по каждому эмодзи
+          items:
+            $ref: '#/components/schemas/ReactionCount'
+        my_reaction:
+          type: string
+          nullable: true
+          description: Реакция текущего пользователя, null если не ставил
+          example: "👍"
+        comments_count:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PostPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Post'
+        next_cursor:
+          type: string
+          nullable: true
+          description: null, если страниц больше нет
+
+    Attachment:
+      type: object
+      required: [id, url, content_type, size, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        post_id:
+          type: integer
+          format: int64
+          nullable: true
+        url:
+          type: string
+          format: uri
+        content_type:
+          type: string
+          example: image/jpeg
+        size:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+
+    ReactionCount:
+      type: object
+      required: [reaction, count]
+      properties:
+        reaction:
+          type: string
+          example: "👍"
+        count:
+          type: integer
+          format: int64
+
+    Reaction:
+      type: object
+      required: [id, user_id, post_id, reaction, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        user_id:
+          type: integer
+          format: int64
+        post_id:
+          type: integer
+          format: int64
+        reaction:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    Comment:
+      type: object
+      required: [id, user_id, post_id, text, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        user_id:
+          type: integer
+          format: int64
+        post_id:
+          type: integer
+          format: int64
+        text:
+          type: string
+          maxLength: 200
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    CommentPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Comment'
+        next_cursor:
+          type: string
+          nullable: true
+          description: null, если страниц больше нет
+
+    Place:
+      type: object
+      required: [id, name, geo_tag, posts_count, created_at, updated_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 100
+          example: Эльбрус
+        geo_tag:
+          $ref: '#/components/schemas/GeoTag'
+        posts_count:
+          type: integer
+          format: int64
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    PlacePage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Place'
+        next_cursor:
+          type: string
+          nullable: true
+          description: null, если страниц больше нет
+
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
