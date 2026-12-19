@@ -73,25 +73,25 @@ RPS = `10_000_000 * 2 / 86_400` ~= 231
 ## Расчет трафика
 
 Traffic (публикация постов - пик):
-`meta 7  * 560 b ~= 4.2 kb/s;`
+`meta 7  * 600 b ~= 4.2 kb/s;`
 Traffic (загрузка фото - пик):
 `meta 75 rps * 150 b ~= 15 kb/s;`
 `media 75 rps * 5 mb ~= 400 mb/s`
 Traffic (чтение ленты):
-`meta:  20 * (560 B + 150 B) * 578 ~= 8.2 mb/s`
+`meta:  20 * (600 B + 150 B) * 578 ~= 8.7 mb/s`
 `media: 20 * 200 KB * 578 ~= 2.3 gb/s`
 Traffic (создание реакций):
 `meta: 45 b * 3500 ~= 200 kb/s`
 Traffic (создание комментариев):
-`meta: 230 rps (300) * 240 b (300) ~= 90 kb/s`
+`meta: 230 rps (300) * 230 b (300) ~= 90 kb/s`
 Traffic (чтение комментариев поста):
-`meta: 1157 rps * 20 (кол-во первых комментариев) * 240 b ~= 6 mb/s`
+`meta: 1157 rps * 20 (кол-во первых комментариев) * 230 b ~= 5.3 mb/s`
 Traffic (подписка и отписка):
 `meta:  3.4 rps * 24 b ~= 120 b/s`
 Traffic (поиск мест):
 `meta:  115 rps * 150 b * 20 (кол-во первых записей) ~= 360 kb/s`
 Traffic (просмотр постов места):
-`meta:  231 rps * (560 + 150) b * 20 (кол-во первых записей) ~= 3.6 mb/s`
+`meta:  231 rps * (600 + 150) b * 20 (кол-во первых записей) ~= 3.5 mb/s`
 `media: 231 rps * 200 kb * 20 (кол-во первых записей) ~= 1.2 gb/s`
 
 Допущение: для каждого поста в ленте загружается только одно оптимизированное изображение размером 200 kb. Остальные изображения загружаются по необходимости.
@@ -101,17 +101,16 @@ Traffic (просмотр постов места):
 Размер строк считаем как 1 символ = 1 byte.
 
 ```
-~560 byte
+~600 byte
 
 Post {
   id (8 byte)
   user_id (8 byte)
   place_id (8 byte)
   text (500 byte)
-  reactions_count (8 byte)
+  reactions (map reaction -> count, ~5 видов * (4 + 8) byte = 60 byte)
   comments_count (8 byte)
   created_at (8 byte)
-  updated_at (8 byte)
 }
 
 ~150 byte
@@ -155,7 +154,7 @@ Reaction {
   updated_at (8 byte)
 }
 
-~240 byte
+~230 byte
 
 Comment {
   id (8 byte)
@@ -163,7 +162,6 @@ Comment {
   post_id (8 byte)
   text (200 byte)
   created_at (8 byte)
-  updated_at (8 byte)
 }
 
 ~24 byte
