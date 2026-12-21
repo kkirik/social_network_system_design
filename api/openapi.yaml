@@ -508,7 +508,7 @@ components:
 
     Post:
       type: object
-      required: [id, user_id, place_id, created_at, updated_at]
+      required: [id, user_id, place_id, created_at]
       properties:
         id:
           type: integer
@@ -538,9 +538,6 @@ components:
           type: integer
           format: int64
         created_at:
-          type: string
-          format: date-time
-        updated_at:
           type: string
           format: date-time
 
@@ -616,7 +613,7 @@ components:
 
     Comment:
       type: object
-      required: [id, user_id, post_id, text, created_at, updated_at]
+      required: [id, user_id, post_id, text, created_at]
       properties:
         id:
           type: integer
@@ -631,9 +628,6 @@ components:
           type: string
           maxLength: 200
         created_at:
-          type: string
-          format: date-time
-        updated_at:
           type: string
           format: date-time
 
