@@ -1,0 +1,104 @@
+// Social for travelers: модель данных
+
+Project social_for_travelers {
+  database_type: 'PostgreSQL'
+}
+
+Table users {
+  id bigint [pk]
+  name varchar(100) [not null]
+  created_at timestamp [not null]
+}
+
+Table posts {
+  id bigint [pk]
+  user_id bigint [not null]
+  place_id bigint [not null]
+  text varchar(500)
+  reactions jsonb [not null, default: '{}', note: 'map reaction -> count, ~5 видов * (4 + 8) byte']
+  comments_count bigint [not null, default: 0]
+  created_at timestamp [not null]
+
+  indexes {
+    (user_id, created_at) [note: 'посты пользователя и лента по подпискам']
+    (place_id, created_at) [note: 'посты места']
+  }
+
+  Note: '~600 byte'
+}
+
+Table places {
+  id bigint [pk]
+  name varchar(100) [not null]
+  geo_tag point [not null, note: 'GeoTag {lat, long}, 16 byte']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  Note: '~150 byte'
+}
+
+Table attachments {
+  id bigint [pk]
+  user_id bigint [not null]
+  post_id bigint [null, note: 'null до создания поста']
+  created_at timestamp [not null]
+
+  indexes {
+    post_id
+  }
+
+  Note: '~32 byte'
+}
+
+Table reactions {
+  id bigint [pk]
+  user_id bigint [not null]
+  post_id bigint [not null]
+  reaction integer [not null, note: 'код эмодзи, 4 byte']
+  created_at timestamp [not null]
+  updated_at timestamp [not null]
+
+  indexes {
+    (post_id, user_id) [unique, note: 'одна реакция пользователя на пост']
+  }
+
+  Note: '~45 byte'
+}
+
+Table comments {
+  id bigint [pk]
+  user_id bigint [not null]
+  post_id bigint [not null]
+  text varchar(200) [not null]
+  created_at timestamp [not null]
+
+  indexes {
+    (post_id, created_at) [note: 'комментарии поста по порядку']
+  }
+
+  Note: '~230 byte'
+}
+
+Table subscriptions {
+  follower_id bigint [not null]
+  followee_id bigint [not null]
+  created_at timestamp [not null]
+
+  indexes {
+    (follower_id, followee_id) [pk]
+    followee_id [note: 'подписчики пользователя']
+  }
+
+  Note: '~24 byte'
+}
+
+Ref: posts.user_id > users.id
+Ref: posts.place_id > places.id
+Ref: attachments.user_id > users.id
+Ref: attachments.post_id > posts.id
+Ref: reactions.user_id > users.id
+Ref: reactions.post_id > posts.id
+Ref: comments.user_id > users.id
+Ref: comments.post_id > posts.id
+Ref: subscriptions.follower_id > users.id
+Ref: subscriptions.followee_id > users.id

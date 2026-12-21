@@ -99,79 +99,93 @@ Traffic (просмотр постов места):
 
 Допущение: для каждого поста в ленте загружается только одно оптимизированное изображение размером 200 kb. Остальные изображения загружаются по необходимости.
 
-## Модель данных
+## Расчет хранения данных
 
-Размер строк считаем как 1 символ = 1 byte.
+Расчет делается на 1 год
 
-```
-~600 byte
+### Посты
 
-Post {
-  id (8 byte)
-  user_id (8 byte)
-  place_id (8 byte)
-  text (500 byte)
-  reactions (map reaction -> count, ~5 видов * (4 + 8) byte = 60 byte)
-  comments_count (8 byte)
-  created_at (8 byte)
-}
+- `1.4 kb/s * 86_400 * 365 ~= 44 gb`
 
-~150 byte
+#### SSD nvm
 
-Place {
-  id (8 byte)
-  name (100 byte)
-  geo_tag (16 byte)
-  posts_count (8 byte)
-  created_at (8 byte)
-  updated_at (8 byte)
-}
+- IOPS: `7 (write peak) + 3500 (reactions counter update) + 230 (comments_count update) + (578 (list read) + 231 (place list read)) * 20 (кол-во постов 1 страницы) = 19_920 => 10_000 iops per disk => 2 disks`
+- Throughput: `1.4 kb/s (write) + 8.7 mb/s (list read) + 3.5 mb/s (place list read) => 3 gb/s per disk => 1 disk`
+- Capacity: `44 gb => (~1 tb per disk) => 1 disk`
 
-~16 byte
+**Total:** `2 disks by 1 tb => 2 tb`
 
-GeoTag {
-  lat  (8 byte)
-  long (8 byte)
-}
+### Фото
 
-~150 byte
+- `meta 3.5 kb/s * 86_400 * 365 ~= 110 gb`
+- `media 115 mb/s * 86_400 * 365 ~= 3.6 pb`
+- `total  3.6 pb + 110 gb`
 
-Attachment {
-  id (8 byte)
-  user_id (8 byte)
-  post_id (8 byte, null до создания поста)
-  object_key (100 byte)
-  content_type (2 byte)
-  size (8 byte)
-  created_at (8 byte)
-}
+#### SSD nvm (meta)
 
-~45 byte
+- IOPS: `75 (write peak) + (578 (list read) + 231 (place list read)) * 20 (кол-во постов 1 страницы) = 16_255 => 10_000 iops per disk => 2 disks`
+- Throughput: `15 kb/s (write peak) + (578 (list read) + 231 (place list read)) * 20 * 150 b ~= 2.4 mb/s => 3 gb/s per disk => 1 disk`
+- Capacity: `110 gb => (~1 tb per disk) => 1 disk`
 
-Reaction {
-  id (8 byte)
-  user_id (8 byte)
-  post_id (8 byte)
-  reaction (4 byte)
-  created_at (8 byte)
-  updated_at (8 byte)
-}
+**Total:** `2 disks by 1 tb => 2 tb`
 
-~230 byte
+#### HDD (media)
 
-Comment {
-  id (8 byte)
-  user_id (8 byte)
-  post_id (8 byte)
-  text (200 byte)
-  created_at (8 byte)
-}
+- IOPS: `(578 (list read) + 231 (place list read)) * 20 (кол-во постов 1 страницы) = 16_180 => 100 iops per disk => 162 disks`
+- Throughput: `400 mb/s (write peak) + 2.3 gb/s (list read) + 1.2 gb/s (place list read) => 3.9 gb/s => 100 mb/s per disk => 39 disks`
+- Capacity: `3.6 pb => (~20 tb per disk) => 180 disks`
 
-~24 byte
+**Total:** `180 disks by 20 tb => 3.6 pb`
 
-Subscription {
-  follower_id (8 byte)
-  followee_id (8 byte)
-  created_at (8 byte)
-}
-```
+### Реакции
+
+- `200 kb/s * 86_400 * 365 ~= 6.5 tb`
+
+#### SSD nvm
+
+- IOPS: `3500 (write) + (578 (list read) + 231 (read)) * 20 (кол-во постов 1 страницы) = 19_700 => 10_000 iops per disk => 2 disks`
+- Throughput: `200 kb/s (write) + (578 (list read) + 231 (place list read)) * 20 * 45 b ~= 0.9 mb/s => 3 gb/s per disk => 1 disk`
+- Capacity: `6.5 tb => (~1 tb per disk) => 7 disks`
+
+**Total:** `7 disks by 1 tb => 7 tb`
+
+### Комментарии
+
+- `90 kb/s * 86_400 * 365 ~= 3 tb`
+
+#### SSD nvm
+
+- IOPS: `230 (write) + 1157 (read) * 20 (кол-во первых комментариев) = 23_370 => 10_000 iops per disk => 3 disks`
+- Throughput: `90 kb/s (write) + 5.3 mb/s (read) ~= 5.4 mb/s => 3 gb/s per disk => 1 disk`
+- Capacity: `3 tb => (~1 tb per disk) => 3 disks`
+
+**Total:** `3 disks by 1 tb => 3 tb`
+
+### Подписки
+
+- `120 b/s * 86_400 * 365 ~= 4 gb`
+
+Допущение: в среднем у юзера 100 подписок, при построении ленты читается список подписок юзера.
+
+#### SSD nvm
+
+- IOPS: `3.4 (write) + 578 (list read) = 582 => 10_000 iops per disk => 1 disk`
+- Throughput: `120 b/s (write) + 578 (list read) * 100 (подписок) * 24 b ~= 1.4 mb/s => 3 gb/s per disk => 1 disk`
+- Capacity: `4 gb => (~1 tb per disk) => 1 disk`
+
+**Total:** `1 disk by 1 tb => 1 tb`
+
+### Места
+
+Каждый пост публикуется из уникального места, поэтому новые места создаются с той же частотой, что и посты: avg 2.31 rps, peak 7 rps.
+
+- `2.31 rps * 150 b ~= 350 b/s`
+- `350 b/s * 86_400 * 365 ~= 11 gb`
+
+#### SSD nvm
+
+- IOPS: `7 (create place, write peak) + 115 (search) * 20 (кол-во первых записей) + 231 (place read) = 2_538 => 10_000 iops per disk => 1 disk`
+- Throughput: `1 kb/s (write peak) + 360 kb/s (search) + 231 (place read) * 150 b ~= 0.4 mb/s => 3 gb/s per disk => 1 disk`
+- Capacity: `11 gb => (~1 tb per disk) => 1 disk`
+
+**Total:** `1 disk by 1 tb => 1 tb`
