@@ -103,11 +103,15 @@ Traffic (просмотр постов места):
 
 Расчет делается на 1 год
 
+Там, где нужен SSD, берем nvm, а не sata: цена примерно та же, а скорость выше, получаем запас на рост ([сравнение цен](https://storagediskprices.com/nvme-vs-sata-compared/)).
+
 ### Посты
 
 - `1.4 kb/s * 86_400 * 365 ~= 44 gb`
 
 #### SSD nvm
+
+Почему SSD: данных мало, но много мелких случайных чтений и обновлений счетчиков. По IOPS понадобилось бы ~200 HDD вместо 2 SSD.
 
 - IOPS: `7 (write peak) + 3500 (reactions counter update) + 230 (comments_count update) + (578 (list read) + 231 (place list read)) * 20 (кол-во постов 1 страницы) = 19_920 => 10_000 iops per disk => 2 disks`
 - Throughput: `1.4 kb/s (write) + 8.7 mb/s (list read) + 3.5 mb/s (place list read) => 3 gb/s per disk => 1 disk`
@@ -123,6 +127,8 @@ Traffic (просмотр постов места):
 
 #### SSD nvm (meta)
 
+Почему SSD: метаданные читаются вместе с каждым постом ленты, это мелкие случайные чтения. По IOPS понадобилось бы ~163 HDD вместо 2 SSD.
+
 - IOPS: `75 (write peak) + (578 (list read) + 231 (place list read)) * 20 (кол-во постов 1 страницы) = 16_255 => 10_000 iops per disk => 2 disks`
 - Throughput: `15 kb/s (write peak) + (578 (list read) + 231 (place list read)) * 20 * 150 b ~= 2.4 mb/s => 3 gb/s per disk => 1 disk`
 - Capacity: `110 gb => (~1 tb per disk) => 1 disk`
@@ -130,6 +136,8 @@ Traffic (просмотр постов места):
 **Total:** `2 disks by 1 tb => 2 tb`
 
 #### HDD (media)
+
+Почему HDD, а не SSD: он дешевле за 1 tb, а хранить нужно 3.6 pb. Высокая скорость здесь не нужна: фото просто отдаем целиком, без обработки. Кол-во дисков определяет объем (180 дисков), и их хватает и по IOPS (162), и по throughput (39).
 
 - IOPS: `(578 (list read) + 231 (place list read)) * 20 (кол-во постов 1 страницы) = 16_180 => 100 iops per disk => 162 disks`
 - Throughput: `400 mb/s (write peak) + 2.3 gb/s (list read) + 1.2 gb/s (place list read) => 3.9 gb/s => 100 mb/s per disk => 39 disks`
@@ -143,6 +151,8 @@ Traffic (просмотр постов места):
 
 #### SSD nvm
 
+Почему SSD: самая частая запись в системе (3500 rps) и чтение реакций для каждого поста ленты. По IOPS понадобилось бы ~197 HDD, а SSD нужно 7, и то из-за объема.
+
 - IOPS: `3500 (write) + (578 (list read) + 231 (read)) * 20 (кол-во постов 1 страницы) = 19_700 => 10_000 iops per disk => 2 disks`
 - Throughput: `200 kb/s (write) + (578 (list read) + 231 (place list read)) * 20 * 45 b ~= 0.9 mb/s => 3 gb/s per disk => 1 disk`
 - Capacity: `6.5 tb => (~1 tb per disk) => 7 disks`
@@ -154,6 +164,8 @@ Traffic (просмотр постов места):
 - `90 kb/s * 86_400 * 365 ~= 3 tb`
 
 #### SSD nvm
+
+Почему SSD: комментарии часто читают, и на каждое открытие поста приходится 20 случайных чтений. По IOPS понадобилось бы ~234 HDD вместо 3 SSD.
 
 - IOPS: `230 (write) + 1157 (read) * 20 (кол-во первых комментариев) = 23_370 => 10_000 iops per disk => 3 disks`
 - Throughput: `90 kb/s (write) + 5.3 mb/s (read) ~= 5.4 mb/s => 3 gb/s per disk => 1 disk`
@@ -169,6 +181,8 @@ Traffic (просмотр постов места):
 
 #### SSD nvm
 
+Почему SSD: подписки читаются при каждом построении ленты, поэтому важна низкая задержка. Данных всего 4 gb, и 1 SSD заменяет ~6 HDD, которые понадобились бы по IOPS.
+
 - IOPS: `3.4 (write) + 578 (list read) = 582 => 10_000 iops per disk => 1 disk`
 - Throughput: `120 b/s (write) + 578 (list read) * 100 (подписок) * 24 b ~= 1.4 mb/s => 3 gb/s per disk => 1 disk`
 - Capacity: `4 gb => (~1 tb per disk) => 1 disk`
@@ -183,6 +197,8 @@ Traffic (просмотр постов места):
 - `350 b/s * 86_400 * 365 ~= 11 gb`
 
 #### SSD nvm
+
+Почему SSD: поиск мест - это случайные чтения, и ответ нужен быстро. Данных всего 11 gb, и 1 SSD заменяет ~26 HDD, которые понадобились бы по IOPS.
 
 - IOPS: `7 (create place, write peak) + 115 (search) * 20 (кол-во первых записей) + 231 (place read) = 2_538 => 10_000 iops per disk => 1 disk`
 - Throughput: `1 kb/s (write peak) + 360 kb/s (search) + 231 (place read) * 150 b ~= 0.4 mb/s => 3 gb/s per disk => 1 disk`
